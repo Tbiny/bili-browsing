@@ -1,0 +1,36 @@
+{
+  "name": "dsh-bili",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Tbiny",
+  "keywords": [
+    "bilibili",
+    "mcp",
+    "deepseek-harness",
+    "video-summary",
+    "skill"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "description": "Bilibili watch pipeline for DSH: search, contact-sheet frames, SenseVoice ASR, MCP tools",
+  "bin": {
+    "dsh-bili": "./cli.js"
+  },
+  "scripts": {
+    "search": "node cli.js search",
+    "watch": "node cli.js watch",
+    "mcp": "node mcp.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "sherpa-onnx-node": "^1.10.0",
+    "zod": "^3.24.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tbiny/bili-browsing.git"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "_说明": "复制为 config.json 后生效（放在项目根目录）。所有字段可选，留空即用默认值；「_」开头的字段只是给人看的说明。sessdata：登录 B 站后的 SESSDATA cookie 值，只填值本身（也可用环境变量 BILI_SESSDATA，环境变量优先）；buvid3：固定风控 cookie（留空则每次随机生成）；userAgent：自定义 UA；ffmpegPath：ffmpeg 可执行文件路径（也可用环境变量 BILI_FFMPEG_PATH；都不配时依次找项目内的 tools/ffmpeg.exe（Windows）或 tools/ffmpeg、PATH 里的 ffmpeg）；modelDir：SenseVoice 模型目录（也可用环境变量 BILI_MODEL_DIR；默认 models/sensevoice，相对路径以项目根目录为准）；asrThreads：SenseVoice 线程数（1-64，默认 2）。config.json 写错时会在 stderr 打印警告并忽略对应字段，MCP 客户端的日志里能看到。",
+  "sessdata": "",
+  "buvid3": "",
+  "userAgent": "",
+  "ffmpegPath": "",
+  "modelDir": "",
+  "asrThreads": 2
+}
