@@ -50,7 +50,28 @@ npm install
 
 `npm install` 会装 `@modelcontextprotocol/sdk`、`zod`、`sherpa-onnx-node`（按平台自动选二进制可选依赖：win/linux/darwin 的 x64/arm64）。然后放好 ffmpeg 和模型；配置可选：复制 `config.example.json` 为 `config.json` 再改。
 
-## 接入 DSH（MCP + 技能）
+## 作为 DSH 插件安装（推荐）
+
+需要 DSH **0.3.0-rc.2 或更新**（`engines.dsh` 约束）。插件包会同时挂载 MCP server 和自带的 `bili-browsing` 技能，不用手动改 `cordis.patch.yml`，也不用再复制技能文件。
+
+1. 在 DSH 的插件管理页添加本仓库（或本地克隆目录），或使用命令行：
+
+   ```sh
+   dsh plugin --profile desktop add <本仓库地址>
+   ```
+
+2. 装好后**完全退出并重启 DSH**。如果之前手动配过 `mcp-bili` 或把 `bili-browsing` 复制到了 `~/.dsh/skills/`，先删掉旧配置/旧技能，避免工具名或技能重名。
+3. 模型和 ffmpeg 仍要自己准备（模型不进包）。插件里可以通过环境变量或插件配置指定：
+
+   - 环境变量：`BILI_MODEL_DIR`、`BILI_FFMPEG_PATH`、`BILI_SESSDATA`，以及可选的 `BILI_CONFIG_PATH`（指向外部 `config.json`，相对路径以插件包根目录为准）
+   - 插件 `config`（在 profile 的 `cordis.patch.yml` 里覆盖 `bili-browsing` 条目）：
+     - `serverName`：默认 `bili`，决定工具名前缀 `mcp__bili__*`
+     - `toolCallTimeoutMs`：默认 `1500000`
+     - `configPath`：可选的 `config.json` 路径
+
+插件模式下工具名是 `mcp__bili__bili_search`、`mcp__bili__bili_watch`、`mcp__bili__bili_finish`，技能名仍是 `bili-browsing`。
+
+## 手动接入 DSH（MCP + 技能）
 
 1. 在 DSH profile 的 `cordis.patch.yml` 里添加 MCP server，例如：
 
@@ -117,7 +138,10 @@ node cli.js info BV1pEwvevEYU
 
 ```text
 bili-browsing/
-├─ lib/{http,bili,video,asr,config,ffmpeg,errors}.js
+├─ index.js                    # DSH Host 插件入口：挂载 MCP server + 技能
+├─ cordis.patch.yml            # DSH bundle patch
+├─ icon.svg / locale/          # 插件市场展示
+├─ lib/{http,bili,video,asr,config,ffmpeg,errors,plugin-config}.js
 ├─ skills/bili-browsing/SKILL.md
 ├─ tests/                      # node --test
 ├─ cli.js

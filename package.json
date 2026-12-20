@@ -1,20 +1,53 @@
 {
   "name": "dsh-bili",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "author": "Tbiny",
+  "icon": "./icon.svg",
   "keywords": [
     "bilibili",
     "mcp",
     "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
     "video-summary",
     "skill"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.2"
   },
   "type": "module",
-  "description": "Bilibili watch pipeline for DSH: search, contact-sheet frames, SenseVoice ASR, MCP tools",
+  "description": "DSH plugin and MCP server: search Bilibili, watch videos via contact-sheet frames and SenseVoice ASR, and summarize with the bundled bili-browsing skill.",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/",
+    "lib/",
+    "skills/",
+    "mcp.js",
+    "cli.js",
+    "config.example.json",
+    "prompt.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.3.0-rc.2 <0.4.0-0"
+  },
   "bin": {
     "dsh-bili": "./cli.js"
   },
@@ -22,6 +55,7 @@
     "search": "node cli.js search",
     "watch": "node cli.js watch",
     "mcp": "node mcp.js",
+    "check": "node --check index.js && node --check mcp.js && node --check cli.js && node --check lib/plugin-config.js",
     "test": "node --test"
   },
   "dependencies": {
@@ -32,5 +66,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Tbiny/bili-browsing.git"
+  },
+  "homepage": "https://github.com/Tbiny/bili-browsing",
+  "bugs": {
+    "url": "https://github.com/Tbiny/bili-browsing/issues"
   }
 }

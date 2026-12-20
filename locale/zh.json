@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "B站刷视频",
+    "description": "通过 MCP 工具搜索、观看 B 站视频，并用自带的 bili-browsing 技能连续浏览。"
+  }
+}
