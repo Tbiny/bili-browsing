@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { joinTexts, modelDirPath, parseWavPcm, transcribeSamples, transcribeVideo } from '../lib/asr.js';
-import { PROJECT_ROOT } from '../lib/config.js';
 import { BiliError } from '../lib/errors.js';
 
 // 构造 ffmpeg wav 封装格式的最小文件；extraChunk 用来验证非 fmt/data 块（含奇数长度补齐）会被正确跳过
@@ -110,10 +109,14 @@ test('transcribeSamples: empty audio produces empty text without decoding', () =
   assert.equal(rec.calls.length, 0);
 });
 
-test('modelDirPath: default location and relative/absolute overrides', () => {
-  assert.equal(modelDirPath({}), path.join(PROJECT_ROOT, 'models', 'sensevoice'));
-  assert.equal(modelDirPath({ modelDir: ' models/x ' }), path.join(PROJECT_ROOT, 'models', 'x'));
-  assert.equal(modelDirPath({ modelDir: path.resolve('/abs/models') }), path.resolve('/abs/models'));
+test('modelDirPath: explicit overrides, project model dir, and user-dir fallback', () => {
+  const projectRoot = path.resolve('/proj/bili');
+  const userDir = path.resolve('/home/u/.dsh/bili-browsing/models/sensevoice');
+  assert.equal(modelDirPath({ modelDir: ' models/x ' }, { projectRoot }), path.join(projectRoot, 'models', 'x'));
+  assert.equal(modelDirPath({ modelDir: path.resolve('/abs/models') }, { projectRoot }), path.resolve('/abs/models'));
+  assert.equal(modelDirPath({}, { projectRoot, userDir, exists: () => false }), userDir);
+  const complete = (p) => p.startsWith(path.join(projectRoot, 'models', 'sensevoice'));
+  assert.equal(modelDirPath({}, { projectRoot, userDir, exists: complete }), path.join(projectRoot, 'models', 'sensevoice'));
 });
 
 test('transcribeVideo: rejects invalid maxSeconds before touching the network', async () => {

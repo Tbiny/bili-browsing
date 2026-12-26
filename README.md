@@ -4,6 +4,12 @@
 
 按关键词搜索 → 抽 9 帧拼成 3×3 总览图 + 转写前段音频 → 代理读图、读文本后写小结并自己决定下一个视频。
 
+## 三步上手（推荐）
+
+1. 在 DSH 插件市场搜索 **B站刷视频**（`bili-browsing`），或添加本仓库安装；装好重启 DSH。
+2. 直接说：`刷B站：机甲`。ffmpeg 已随包自带，不用手动装；首次 `watch` 会自动下载 SenseVoice 模型（约 240 MB，只需一次，优先用国内 ModelScope 镜像，失败自动换源；Windows 下会自动使用系统代理）。
+3. 想提前准备或排查（源码/CLI 用户）：在项目目录运行 `node cli.js setup`（预下载模型 + 检查 ffmpeg）或 `node cli.js doctor`（环境自检）。插件市场用户不用手动下载模型。B 站登录 cookie 是可选的，不配也能匿名看。
+
 ## 组成
 
 | 文件 | 作用 |
@@ -12,9 +18,10 @@
 | `lib/bili.js` | `searchVideos`（wbi/search/type，WBI 签名）、`getVideoInfo`（view → cid）、`getPlayUrls`（wbi/playurl，`fnval=16 + try_look=1` 匿名 DASH，返回主地址与备用 CDN） |
 | `lib/video.js` | ffmpeg 按时间点直接从 DASH 流抽帧（管道 PNG，不下载整段）→ 按实际帧数自动选 tile 网格（默认 9 帧 = 3×3）拼总览图到系统临时目录 |
 | `lib/asr.js` | DASH 音频流 → ffmpeg 直转 16k 单声道 wav（限时）→ SenseVoice int8（sherpa-onnx）分块转写 |
+| `lib/model.js` | SenseVoice 模型定位、首次自动下载（ModelScope → hf-mirror → huggingface 回退、自动走系统代理/HTTPS_PROXY、断点续传、大文件 4 路 Range 分片并发下载（不支持 Range 自动回退单流）、大小与 SHA256 校验） |
 | `lib/config.js` | 配置的唯一来源：`config.json` + 环境变量覆盖 |
-| `lib/ffmpeg.js` | 定位 ffmpeg、运行子进程，把退出码 / 超时 / 启动失败统一成带 stderr 末尾的错误 |
-| `cli.js` | `node cli.js search <关键词>` / `watch <bvid>` / `info <bvid>`，JSON 输出（验证与兜底通道） |
+| `lib/ffmpeg.js` | 定位 ffmpeg（显式路径 → `tools/` → 包内自带的 `@ffmpeg-installer/ffmpeg` → PATH）、运行子进程，统一错误 |
+| `cli.js` | `node cli.js search <关键词>` / `watch <bvid>` / `info <bvid>` / `setup` / `doctor`，JSON 输出 |
 | `mcp.js` | stdio MCP server：`bili_search` / `bili_watch` / `bili_finish` |
 | `skills/bili-browsing/SKILL.md` | 给代理的行为规则（刷 B 站循环、预算、收尾格式） |
 | `prompt.md` | 技能没触发时的兜底提示词模板 |
@@ -22,22 +29,9 @@
 
 ## 前置条件
 
-- **Node.js >= 20**（已用 Node 24 验证）
-- **ffmpeg**：装到 `PATH` 里；或放在项目的 `tools/` 目录（Windows 为 `tools/ffmpeg.exe`，其他平台为 `tools/ffmpeg`）；或在 `config.json` 里配 `ffmpegPath` / 环境变量 `BILI_FFMPEG_PATH`（任意平台）
-- **SenseVoice int8 模型**（不进仓库，约 240 MB）：把下面两个文件放到 `models/sensevoice/`（目录可用 `modelDir` / `BILI_MODEL_DIR` 改）
-  - `model.int8.onnx`
-  - `tokens.txt`
-
-  来源（Hugging Face）：
-
-  <https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17>
-
-  ```sh
-  mkdir -p models/sensevoice
-  curl -L -o models/sensevoice/model.int8.onnx https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx
-  curl -L -o models/sensevoice/tokens.txt https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt
-  ```
-
+- **DSH 0.3.0-rc.2 或更新**（插件方式），或 **Node.js >= 20**（源码 / CLI 方式）
+- **ffmpeg**：已由 npm 依赖 `@ffmpeg-installer/ffmpeg` 按平台自动装好，无需手动安装；想换自己更新的版本可放到 `tools/`，或在 `config.json` / `BILI_FFMPEG_PATH` 里指定 `ffmpegPath`
+- **SenseVoice int8 模型**（不随包分发，约 240 MB）：首次 `watch` 自动下载到用户目录（`~/.dsh/bili-browsing/models/sensevoice`，Windows 为 `%USERPROFILE%\.dsh\bili-browsing\models\sensevoice`）；也可以提前跑 `node cli.js setup`。来源是 Hugging Face 的 <https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17>；下载优先走 ModelScope 国内镜像（`https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue`），其次 `hf-mirror.com`、官方源，失败自动换源
 - 可选：B 站登录后的 `SESSDATA` cookie（清晰度更高、搜索更稳）；不配则匿名访问
 
 ## 安装
@@ -48,7 +42,14 @@ cd bili-browsing
 npm install
 ```
 
-`npm install` 会装 `@modelcontextprotocol/sdk`、`zod`、`sherpa-onnx-node`（按平台自动选二进制可选依赖：win/linux/darwin 的 x64/arm64）。然后放好 ffmpeg 和模型；配置可选：复制 `config.example.json` 为 `config.json` 再改。
+`npm install` 会装 `@modelcontextprotocol/sdk`、`zod`、`sherpa-onnx-node`（按平台自动选二进制可选依赖：win/linux/darwin 的 x64/arm64）、`@ffmpeg-installer/ffmpeg`（自动带 ffmpeg 二进制）和 `undici`（模型下载走系统代理时使用）。无需手动准备 ffmpeg 和模型：首次 `watch` 自动下载模型，或先跑：
+
+```sh
+npm run setup   # 提前下载模型并检查 ffmpeg
+npm run doctor  # 查看环境自检结果
+```
+
+配置可选：复制 `config.example.json` 为 `config.json` 再改。
 
 ## 作为 DSH 插件安装（推荐）
 
@@ -61,13 +62,15 @@ npm install
    ```
 
 2. 装好后**完全退出并重启 DSH**。如果之前手动配过 `mcp-bili` 或把 `bili-browsing` 复制到了 `~/.dsh/skills/`，先删掉旧配置/旧技能，避免工具名或技能重名。
-3. 模型和 ffmpeg 仍要自己准备（模型不进包）。插件里可以通过环境变量或插件配置指定：
+3. 模型和 ffmpeg 不用手动准备：ffmpeg 随包自带；模型首次 `watch` 自动下载到用户目录。源码/CLI 用户想提前下模型可运行 `node cli.js setup`（如果通过 npm bin 安装，也可用 `dsh-bili setup` / `dsh-bili doctor`）；插件市场用户直接跑一次 `bili_watch` 即可自动下载。高级选项（一般不用动）：
 
-   - 环境变量：`BILI_MODEL_DIR`、`BILI_FFMPEG_PATH`、`BILI_SESSDATA`，以及可选的 `BILI_CONFIG_PATH`（指向外部 `config.json`，相对路径以插件包根目录为准）
+   - 环境变量：`BILI_SESSDATA`（可选登录）、`BILI_MODEL_DIR`、`BILI_FFMPEG_PATH`、`BILI_MODEL_MIRROR`（逗号分隔镜像地址）、`BILI_NO_AUTO_DOWNLOAD=1`（关闭自动下载）、`BILI_CONFIG_PATH`（外部 `config.json`，相对路径以插件包根目录为准）
    - 插件 `config`（在 profile 的 `cordis.patch.yml` 里覆盖 `bili-browsing` 条目）：
      - `serverName`：默认 `bili`，决定工具名前缀 `mcp__bili__*`
-     - `toolCallTimeoutMs`：默认 `1500000`
+     - `toolCallTimeoutMs`：默认 `3600000`（首次下载约 240 MB 模型的等待已包含在内）
      - `configPath`：可选的 `config.json` 路径
+     - `modelDir`：可选的模型目录；不填则用用户目录自动下载位置
+     - `ffmpegPath`：可选的自定义 ffmpeg 路径；不填用包内自带的
 
 插件模式下工具名是 `mcp__bili__bili_search`、`mcp__bili__bili_watch`、`mcp__bili__bili_finish`，技能名仍是 `bili-browsing`。
 
@@ -86,11 +89,11 @@ npm install
            args:
              - '<本项目绝对路径>/mcp.js'
            cwd: '<本项目绝对路径>'
-           toolCallTimeoutMs: 1500000
+           toolCallTimeoutMs: 3600000
            failOnStartupError: false
    ```
 
-   不同版本 DSH 的配置格式可能略有差异；改完**完全退出并重启客户端**生效（Windows 下 YAML 路径建议用正斜杠）。`toolCallTimeoutMs` 给 1500000 是覆盖最坏情况（抽帧整轮上限 300 秒、音频提取整轮上限 180 秒，加上接口重试和本地转写）；正常观看一般只需十几秒到一两分钟。
+   不同版本 DSH 的配置格式可能略有差异；改完**完全退出并重启客户端**生效（Windows 下 YAML 路径建议用正斜杠）。`toolCallTimeoutMs` 默认 3600000（1 小时，覆盖首次下载模型 + 抽帧/转写最坏情况）；正常观看一般只需十几秒到一两分钟。
 
 2. 把 `skills/bili-browsing/SKILL.md` 复制到 DSH 的用户技能目录，例如 `~/.dsh/skills/bili-browsing/SKILL.md`（Windows 是 `%USERPROFILE%\.dsh\skills\bili-browsing\SKILL.md`）。
 3. 在对话里说「刷B站：机甲」之类即可触发；技能没触发时把 `prompt.md` 的内容贴给 DSH。
@@ -105,6 +108,8 @@ node cli.js watch BV1pEwvevEYU            # 全流程（总览图 + ASR）
 node cli.js watch BV1pEwvevEYU --no-asr   # 只抽帧拼图
 node cli.js watch BV1pEwvevEYU --frames 6 --asr-min 5
 node cli.js info BV1pEwvevEYU
+node cli.js setup                         # 首次准备（自动下载模型、检查 ffmpeg）
+node cli.js doctor                        # 环境自检（JSON）
 ```
 
 （BV 号和关键词只是示例。）输出都是 JSON；出错时退出码为 1，并返回 `{"error": "...", "code": "..."}`。排查问题时设 `BILI_DEBUG=1` 会附带堆栈。
@@ -128,11 +133,13 @@ node cli.js info BV1pEwvevEYU
 | `sessdata` | `BILI_SESSDATA` | 登录后的 SESSDATA cookie 值，只填值本身；带了 `SESSDATA=` 前缀会自动去掉 |
 | `buvid3` | — | 固定风控 cookie；留空则每次随机生成 |
 | `userAgent` | — | 自定义 User-Agent |
-| `ffmpegPath` | `BILI_FFMPEG_PATH` | ffmpeg 可执行文件路径；都不配时依次找项目内 `tools/ffmpeg(.exe)` 和 `PATH` 中的 `ffmpeg` |
-| `modelDir` | `BILI_MODEL_DIR` | SenseVoice 模型目录，默认 `models/sensevoice`（相对路径以项目根目录为准） |
+| `ffmpegPath` | `BILI_FFMPEG_PATH` | ffmpeg 可执行文件路径；都不配时依次找 `tools/ffmpeg(.exe)`、包内自带的 `@ffmpeg-installer/ffmpeg`、`PATH` 中的 `ffmpeg` |
+| `modelDir` | `BILI_MODEL_DIR` | SenseVoice 模型目录；不配时优先用项目内已有完整文件的 `models/sensevoice`，否则用用户目录 `~/.dsh/bili-browsing/models/sensevoice`（自动下载位置）；相对路径以项目根目录为准 |
 | `asrThreads` | — | SenseVoice 线程数，1–64，默认 2 |
 
 `config.json` 不是合法 JSON、字段类型不对或拼错字段名时，不会悄悄忽略：对应的值被丢弃，并在 **stderr** 打印一行 `[bili] ...` 警告（MCP 模式下 stdout 是协议通道，所以只能走 stderr，到客户端日志里看）。
+
+额外环境变量：`BILI_MODEL_MIRROR` 可指定模型下载源（逗号分隔，默认 `https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master,https://hf-mirror.com,https://huggingface.co`）；`BILI_NO_AUTO_DOWNLOAD=1` 可关闭首次自动下载（此时缺模型会直接报 `no-model` 并提示运行 `node cli.js setup`）。模型下载会自动检测 `HTTPS_PROXY` 等环境变量以及 Windows 系统代理；代理异常时可关闭代理或换 `BILI_MODEL_MIRROR`。大文件默认 4 路 Range 并发下载（断点续传），服务器不支持 Range 时自动回退单连接。
 
 ## 目录结构
 
@@ -141,7 +148,7 @@ bili-browsing/
 ├─ index.js                    # DSH Host 插件入口：挂载 MCP server + 技能
 ├─ cordis.patch.yml            # DSH bundle patch
 ├─ icon.svg / locale/          # 插件市场展示
-├─ lib/{http,bili,video,asr,config,ffmpeg,errors,plugin-config}.js
+├─ lib/{http,bili,video,asr,model,config,ffmpeg,errors,plugin-config}.js
 ├─ skills/bili-browsing/SKILL.md
 ├─ tests/                      # node --test
 ├─ cli.js
@@ -161,7 +168,7 @@ bili-browsing/
 - ffmpeg 的 `-headers` 必须放在 `-i` 之前，否则 CDN 返回 403
 - 匿名 DASH 视频流最高约 480p（拼图缩到 360 宽够用）；未登录时 4K/HDR（`fnval=404`）会报 -400，因此固定 `fnval=16`
 - WBI 签名的 MD5 是 B 站协议约定，非安全用途
-- `model.int8.onnx`、`tokens.txt`、ffmpeg、sherpa-onnx 等第三方组件不在本仓库内，各自的许可请自行确认；本仓库代码采用 MIT 许可
+- `model.int8.onnx`、`tokens.txt` 不随 npm 包分发，首次使用时自动下载；ffmpeg 由 npm 依赖 `@ffmpeg-installer/ffmpeg` 提供；sherpa-onnx 作为原生依赖安装。这些第三方组件的许可请自行确认；本仓库代码采用 MIT 许可
 - 临时产物在系统临时目录：`bili-sheet-*.png`（总览图，要留给读图工具打开，所以保留到下次启动时清理超过 24 小时的旧文件）与 `bili-asr-*.wav`（用完即删，失败也会删）
 - 工具返回的标题、简介、转写文本都来自网络，技能里明确要求代理把它们当作数据而不是指令
 - 适合个人学习/自动化用途；请遵守 B 站服务条款，避免高频抓取
@@ -174,6 +181,7 @@ bili-browsing/
 - 只有 durl（音视频合一）的老视频取第 1 段，抽帧和 ASR 都用它的音轨
 - Node 全局 `fetch`（undici）有 10 秒的固定建连上限，链路极差时个别请求仍可能失败；此时错误信息会带上底层原因（如 `UND_ERR_CONNECT_TIMEOUT`），稍后重试即可
 - B 站匿名接口偶尔返回空结果或触发风控，重试或在 `config.json` 里配 `sessdata` 更稳
+- 首次 `watch` 需要联网下载约 240 MB 模型（只此一次）；首次可能需几分钟到十几分钟（取决于网络与代理），网络差时可提前跑 `node cli.js setup`，或用 `BILI_MODEL_MIRROR` 换源。下载失败不影响看图，只是 `asr_error` 会提示没有语音转写
 
 ## 开发与测试
 
@@ -181,7 +189,7 @@ bili-browsing/
 npm test
 ```
 
-全部离线，不访问 B 站：覆盖 URL 白名单与 SSRF 判定、WBI 签名、响应解析与挑流、选点/网格、WAV 解析、配置加载、ffmpeg 进程的各种退出路径、MCP 工具层（内存传输）和 CLI 参数。另有一组真实 ffmpeg 的离线集成用例（用 lavfi 生成测试片，验证抽帧和拼图尺寸），能找到 ffmpeg 时才运行，否则跳过——不想动 `config.json` 的话可以用环境变量临时指定：
+全部离线，不访问 B 站：覆盖 URL 白名单与 SSRF 判定、WBI 签名、响应解析与挑流、选点/网格、WAV 解析、模型自动下载与校验（用假 fetch）、配置加载、ffmpeg 进程的各种退出路径、MCP 工具层（内存传输）和 CLI 参数。另有一组真实 ffmpeg 的离线集成用例（用 lavfi 生成测试片，验证抽帧和拼图尺寸），会自动找到包内自带的 ffmpeg 或系统 ffmpeg；也可以用环境变量临时指定：
 
 ```sh
 BILI_FFMPEG_PATH=/path/to/ffmpeg npm test

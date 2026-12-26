@@ -29,6 +29,7 @@ test('plugin: package.json is a DSH bundle and ships its runtime files', () => {
     'locale/en.json',
     'locale/zh.json',
     'lib/plugin-config.js',
+    'lib/model.js',
     'mcp.js',
     'cli.js',
     'skills/bili-browsing/SKILL.md',
@@ -104,6 +105,15 @@ test('plugin: buildMcpConfig accepts overrides and ignores invalid values', () =
   const fallback = buildMcpConfig({ serverName: ' ', toolCallTimeoutMs: 0 }, {});
   assert.equal(fallback.serverName, DEFAULT_SERVER_NAME);
   assert.equal(fallback.toolCallTimeoutMs, DEFAULT_TOOL_CALL_TIMEOUT_MS);
+
+  const model = buildMcpConfig({ modelDir: ' models/mine ', ffmpegPath: 'tools/ffmpeg.exe' }, {});
+  assert.equal(model.env.BILI_MODEL_DIR, path.join(ROOT, 'models', 'mine'));
+  assert.equal(model.env.BILI_FFMPEG_PATH, path.join(ROOT, 'tools', 'ffmpeg.exe'));
+  assert.equal(buildMcpConfig({ ffmpegPath: 'ffmpeg' }, {}).env.BILI_FFMPEG_PATH, 'ffmpeg');
+
+  const forwarded = buildMcpConfig({}, { BILI_NO_AUTO_DOWNLOAD: '1', BILI_MODEL_MIRROR: 'https://mirror.test' });
+  assert.equal(forwarded.env.BILI_NO_AUTO_DOWNLOAD, '1');
+  assert.equal(forwarded.env.BILI_MODEL_MIRROR, 'https://mirror.test');
 });
 
 test('plugin: buildSkillsConfig points at the bundled bili-browsing skill', () => {

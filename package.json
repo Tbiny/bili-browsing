@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "author": "Tbiny",
   "icon": "./icon.svg",
@@ -55,12 +55,16 @@
     "search": "node cli.js search",
     "watch": "node cli.js watch",
     "mcp": "node mcp.js",
-    "check": "node --check index.js && node --check mcp.js && node --check cli.js && node --check lib/plugin-config.js",
+    "setup": "node cli.js setup",
+    "doctor": "node cli.js doctor",
+    "check": "node --check index.js && node --check mcp.js && node --check cli.js && node --check lib/plugin-config.js && node --check lib/model.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@modelcontextprotocol/sdk": "^1.12.0",
     "sherpa-onnx-node": "^1.10.0",
+    "undici": "^8.12.4",
     "zod": "^3.24.0"
   },
   "repository": {

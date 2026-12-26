@@ -3,18 +3,26 @@
 //   node cli.js search <关键词> [--page N] [--order pubdate|click|stow]
 //   node cli.js watch <bvid> [--no-asr] [--asr-min N] [--frames 1-25]
 //   node cli.js info <bvid>
+//   node cli.js setup            # 首次准备（自动下载模型，检查 ffmpeg）
+//   node cli.js doctor           # 环境自检（JSON）
 //   node cli.js --help
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BiliError } from './lib/errors.js';
 import { getPlayUrls, getVideoInfo, searchVideos } from './lib/bili.js';
 import { cleanupStaleTempFiles, makeSheet, MAX_FRAMES } from './lib/video.js';
 import { transcribeVideo } from './lib/asr.js';
+import { CONFIG_PATH, getConfig } from './lib/config.js';
+import { findFfmpegPath, runFfmpeg } from './lib/ffmpeg.js';
+import { MODEL_FILES, ensureModel, resolveModelDir } from './lib/model.js';
 
 const USAGE = `用法:
   node cli.js search <关键词> [--page N] [--order pubdate|click|stow]
   node cli.js watch <bvid> [--no-asr] [--asr-min N] [--frames 1-${MAX_FRAMES}]
-  node cli.js info <bvid>`;
+  node cli.js info <bvid>
+  node cli.js setup                （首次准备：自动下载模型、检查 ffmpeg）
+  node cli.js doctor               （环境自检，JSON 输出）`;
 
 function positiveInt(name, raw) {
   const n = Number(raw);
@@ -65,6 +73,62 @@ function fail(e) {
   process.exit(1);
 }
 
+async function environmentReport(config) {
+  const modelDir = resolveModelDir(config);
+  const modelFiles = Object.fromEntries(
+    MODEL_FILES.map((f) => [f.name, fs.existsSync(path.join(modelDir, f.name))])
+  );
+  const ffmpegPath = findFfmpegPath({ config });
+  let ffmpegOk = false;
+  let ffmpegVersion = null;
+  let ffmpegError = null;
+  try {
+    const { stdout } = await runFfmpeg(['-version'], { ffmpegPath, timeoutMs: 10000, label: '版本检查' });
+    ffmpegVersion = stdout.toString('utf8').split('\n')[0].trim();
+    ffmpegOk = true;
+  } catch (e) {
+    ffmpegError = e.message;
+  }
+  const modelOk = MODEL_FILES.every((f) => modelFiles[f.name]);
+  return {
+    ok: modelOk && ffmpegOk,
+    configPath: process.env.BILI_CONFIG_PATH || CONFIG_PATH,
+    modelDir,
+    modelOk,
+    modelFiles,
+    ffmpegOk,
+    ffmpegPath,
+    ffmpegVersion,
+    ffmpegError,
+  };
+}
+
+async function setup() {
+  const config = getConfig();
+  const modelDir = await ensureModel({ config });
+  const report = await environmentReport(config);
+  out({
+    ...report,
+    modelDir,
+    hint: report.ok
+      ? '环境就绪：可以直接说「刷B站：关键词」或调用 bili_search / bili_watch'
+      : '模型已就绪，但 ffmpeg 不可用：请重装本包，或配置 ffmpegPath',
+  });
+  if (!report.ok) process.exitCode = 1;
+}
+
+async function doctor() {
+  const config = getConfig();
+  const report = await environmentReport(config);
+  out({
+    ...report,
+    hint: report.ok
+      ? '环境就绪'
+      : '首次 bili_watch 会自动下载模型；也可运行 `node cli.js setup` 提前下载。ffmpeg 不可用时请重装本包或配置 ffmpegPath',
+  });
+  if (!report.ok) process.exitCode = 1;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -75,6 +139,9 @@ async function main() {
   const args = parseArgs(argv);
   const cmd = args._[0];
   if (!cmd) throw new BiliError(`缺少命令\n\n${USAGE}`, 'bad-args');
+
+  if (cmd === 'setup') return setup();
+  if (cmd === 'doctor') return doctor();
 
   if (cmd === 'search') {
     const kw = args._[1];
