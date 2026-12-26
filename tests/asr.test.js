@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { joinTexts, modelDirPath, parseWavPcm, transcribeSamples, transcribeVideo } from '../lib/asr.js';
 import { BiliError } from '../lib/errors.js';
+import { MODEL_FILES } from '../lib/model.js';
 
 // 构造 ffmpeg wav 封装格式的最小文件；extraChunk 用来验证非 fmt/data 块（含奇数长度补齐）会被正确跳过
 function buildWav({ format = 1, channels = 1, sampleRate = 16000, bits = 16, samples = [0, 16384, -32768], extraChunk, withData = true } = {}) {
@@ -116,7 +117,8 @@ test('modelDirPath: explicit overrides, project model dir, and user-dir fallback
   assert.equal(modelDirPath({ modelDir: path.resolve('/abs/models') }, { projectRoot }), path.resolve('/abs/models'));
   assert.equal(modelDirPath({}, { projectRoot, userDir, exists: () => false }), userDir);
   const complete = (p) => p.startsWith(path.join(projectRoot, 'models', 'sensevoice'));
-  assert.equal(modelDirPath({}, { projectRoot, userDir, exists: complete }), path.join(projectRoot, 'models', 'sensevoice'));
+  const sizeOf = (p) => MODEL_FILES.find((f) => p.endsWith(f.name))?.size ?? -1;
+  assert.equal(modelDirPath({}, { projectRoot, userDir, exists: complete, sizeOf }), path.join(projectRoot, 'models', 'sensevoice'));
 });
 
 test('transcribeVideo: rejects invalid maxSeconds before touching the network', async () => {

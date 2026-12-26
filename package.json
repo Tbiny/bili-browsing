@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "MIT",
   "author": "Tbiny",
   "icon": "./icon.svg",
@@ -14,7 +14,7 @@
     "skill"
   ],
   "engines": {
-    "node": ">=20",
+    "node": ">=22.19.0",
     "dsh": "^0.3.0-rc.2"
   },
   "type": "module",

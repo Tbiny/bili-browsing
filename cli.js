@@ -105,7 +105,7 @@ async function environmentReport(config) {
 
 async function setup() {
   const config = getConfig();
-  const modelDir = await ensureModel({ config });
+  const modelDir = await ensureModel({ config, ignoreNoAutoDownload: true });
   const report = await environmentReport(config);
   out({
     ...report,

@@ -29,7 +29,7 @@
 
 ## 前置条件
 
-- **DSH 0.3.0-rc.2 或更新**（插件方式），或 **Node.js >= 20**（源码 / CLI 方式）
+- **DSH 0.3.0-rc.2 或更新**（插件方式），或 **Node.js >= 22.19**（源码 / CLI 方式）
 - **ffmpeg**：已由 npm 依赖 `@ffmpeg-installer/ffmpeg` 按平台自动装好，无需手动安装；想换自己更新的版本可放到 `tools/`，或在 `config.json` / `BILI_FFMPEG_PATH` 里指定 `ffmpegPath`
 - **SenseVoice int8 模型**（不随包分发，约 240 MB）：首次 `watch` 自动下载到用户目录（`~/.dsh/bili-browsing/models/sensevoice`，Windows 为 `%USERPROFILE%\.dsh\bili-browsing\models\sensevoice`）；也可以提前跑 `node cli.js setup`。来源是 Hugging Face 的 <https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17>；下载优先走 ModelScope 国内镜像（`https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue`），其次 `hf-mirror.com`、官方源，失败自动换源
 - 可选：B 站登录后的 `SESSDATA` cookie（清晰度更高、搜索更稳）；不配则匿名访问
@@ -139,7 +139,7 @@ node cli.js doctor                        # 环境自检（JSON）
 
 `config.json` 不是合法 JSON、字段类型不对或拼错字段名时，不会悄悄忽略：对应的值被丢弃，并在 **stderr** 打印一行 `[bili] ...` 警告（MCP 模式下 stdout 是协议通道，所以只能走 stderr，到客户端日志里看）。
 
-额外环境变量：`BILI_MODEL_MIRROR` 可指定模型下载源（逗号分隔，默认 `https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master,https://hf-mirror.com,https://huggingface.co`）；`BILI_NO_AUTO_DOWNLOAD=1` 可关闭首次自动下载（此时缺模型会直接报 `no-model` 并提示运行 `node cli.js setup`）。模型下载会自动检测 `HTTPS_PROXY` 等环境变量以及 Windows 系统代理；代理异常时可关闭代理或换 `BILI_MODEL_MIRROR`。大文件默认 4 路 Range 并发下载（断点续传），服务器不支持 Range 时自动回退单连接。
+额外环境变量：`BILI_MODEL_MIRROR` 可指定模型下载源（逗号分隔，默认 `https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master,https://hf-mirror.com,https://huggingface.co`）；`BILI_NO_AUTO_DOWNLOAD=1` 可关闭首次自动下载（此时缺模型会直接报 `no-model` 并提示运行 `node cli.js setup`；`setup` 仍可显式下载）。模型下载会自动检测 `HTTPS_PROXY` 等环境变量以及 Windows 系统代理（支持 `NO_PROXY` 绕过；代理探测不可达时才回退直连）；`BILI_DOWNLOAD_TIMEOUT_MS` 可设置下载总超时（毫秒，默认 3600000）。代理异常时可关闭代理或换 `BILI_MODEL_MIRROR`。大文件默认 4 路 Range 并发下载（断点续传），服务器不支持 Range 时自动回退单连接。
 
 ## 目录结构
 

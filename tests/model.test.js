@@ -6,9 +6,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   ensureModel,
+  modelFilesPresent,
   modelFileUrl,
   modelMirrors,
   MODELSCOPE_MODEL_BASE,
+  proxyBypassForUrl,
   proxyUrlFromEnv,
   resolveModelDir,
   systemProxyUrl,
@@ -232,4 +234,102 @@ test('ensureModel: resumes partial parallel chunk files', async (t) => {
   assert.equal(fs.readFileSync(path.join(dir, 'model.bin')).equals(data), true);
   assert.ok(ranges.includes('bytes=1000-299999'));
   assert.deepEqual(fs.readdirSync(dir), ['model.bin']);
+});
+
+test('modelFilesPresent: verifies file sizes when metadata provides one', (t) => {
+  const dir = tempDir(t);
+  fs.writeFileSync(path.join(dir, 'a.bin'), '12345');
+  assert.equal(modelFilesPresent(dir, [{ name: 'a.bin' }]), true);
+  assert.equal(modelFilesPresent(dir, [{ name: 'a.bin', size: 5 }]), true);
+  assert.equal(modelFilesPresent(dir, [{ name: 'a.bin', size: 6 }]), false);
+  assert.equal(modelFilesPresent(dir, [{ name: 'missing.bin', size: 5 }]), false);
+});
+
+test('proxyBypassForUrl: honours NO_PROXY entries, suffixes and ports', () => {
+  const env = { NO_PROXY: 'localhost, .modelscope.cn, example.org:8443' };
+  assert.equal(proxyBypassForUrl('https://modelscope.cn/models/x', env), true);
+  assert.equal(proxyBypassForUrl('https://sub.modelscope.cn/x', env), true);
+  assert.equal(proxyBypassForUrl('https://evilmodelscope.cn/x', env), false);
+  assert.equal(proxyBypassForUrl('https://example.org/x', { NO_PROXY: 'example.org:8443' }), false);
+  assert.equal(proxyBypassForUrl('https://example.org:8443/x', { NO_PROXY: 'example.org:8443' }), true);
+  assert.equal(proxyBypassForUrl('http://localhost/x', { NO_PROXY: 'localhost' }), true);
+  assert.equal(proxyBypassForUrl('https://other.test/x', { NO_PROXY: 'localhost,.modelscope.cn' }), false);
+  assert.equal(proxyBypassForUrl('https://any.test/x', {}), false);
+  assert.equal(proxyBypassForUrl('https://any.test/x', { NO_PROXY: '*' }), true);
+});
+
+test('ensureModel: repairs an existing file with the wrong size', async (t) => {
+  const dir = tempDir(t);
+  const data = Buffer.from('correct model content');
+  fs.writeFileSync(path.join(dir, 'model.bin'), 'short');
+  const files = [{ name: 'model.bin', size: data.length, sha256: sha256(data) }];
+  await ensureModel({
+    config: { modelDir: dir },
+    files,
+    mirrors: ['https://mirror.test'],
+    fetchImpl: async () => new Response(data, { status: 200 }),
+    log: () => {},
+  });
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'model.bin')), data);
+});
+
+test('ensureModel: ignoreNoAutoDownload lets setup download despite BILI_NO_AUTO_DOWNLOAD=1', async (t) => {
+  const dir = tempDir(t);
+  const data = Buffer.from('setup downloads anyway');
+  const files = [{ name: 'model.bin', size: data.length, sha256: sha256(data) }];
+  await ensureModel({
+    config: { modelDir: dir },
+    files,
+    env: { BILI_NO_AUTO_DOWNLOAD: '1' },
+    mirrors: ['https://mirror.test'],
+    fetchImpl: async () => new Response(data, { status: 200 }),
+    log: () => {},
+    ignoreNoAutoDownload: true,
+  });
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'model.bin')), data);
+});
+
+test('ensureModel: continues to the next mirror after a SHA256 mismatch', async (t) => {
+  const dir = tempDir(t);
+  const data = Buffer.from('good model bytes');
+  const bad = Buffer.from('bad model bytes!'.slice(0, data.length));
+  const files = [{ name: 'model.bin', size: data.length, sha256: sha256(data) }];
+  const seen = [];
+  const fakeFetch = async (url) => {
+    seen.push(url);
+    return new Response(url.includes('bad.test') ? bad : data, { status: 200 });
+  };
+  await ensureModel({
+    config: { modelDir: dir },
+    files,
+    mirrors: ['https://bad.test', 'https://good.test'],
+    fetchImpl: fakeFetch,
+    log: () => {},
+  });
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'model.bin')), data);
+  assert.ok(seen.some((u) => u.includes('bad.test')));
+  assert.ok(seen.some((u) => u.includes('good.test')));
+});
+
+test('ensureModel: aborts a stuck download when the total timeout expires', async (t) => {
+  const dir = tempDir(t);
+  const files = [{ name: 'model.bin', size: 100, sha256: '0'.repeat(64) }];
+  const fakeFetch = (_url, init = {}) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('network stuck')), 2000);
+    init.signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(init.signal.reason || new Error('aborted'));
+    }, { once: true });
+  });
+  await assert.rejects(
+    ensureModel({
+      config: { modelDir: dir },
+      files,
+      mirrors: ['https://mirror.test'],
+      fetchImpl: fakeFetch,
+      log: () => {},
+      downloadTimeoutMs: 40,
+    }),
+    (e) => e.code === 'model-download-timeout'
+  );
 });
