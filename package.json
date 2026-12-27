@@ -32,6 +32,7 @@
     "locale/",
     "lib/",
     "skills/",
+    "docs/images/",
     "mcp.js",
     "cli.js",
     "config.example.json",

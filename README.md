@@ -4,6 +4,20 @@
 
 按关键词搜索 → 抽 9 帧拼成 3×3 总览图 + 转写前段音频 → 代理读图、读文本后写小结并自己决定下一个视频。
 
+## 效果预览
+
+真实输出：`bili_watch` 抽 9 帧拼成总览图（示例：[BV1kb4y1B7ui](https://www.bilibili.com/video/BV1kb4y1B7ui)，8KRAW《二十四节气》）：
+
+![bili_watch 抽帧总览](docs/images/watch-contact-sheet.jpg)
+
+`bili_search` 返回的搜索结果（实际输出渲染，展示前 6 条）：
+
+![bili_search 搜索结果](docs/images/search-results.png)
+
+`node cli.js doctor` 环境自检：
+
+<img src="docs/images/doctor.png" width="620" alt="doctor 环境自检">
+
 ## 三步上手（推荐）
 
 1. 在 DSH 插件市场搜索 **B站刷视频**（`bili-browsing`），或添加本仓库安装；装好重启 DSH。
