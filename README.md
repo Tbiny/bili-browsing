@@ -93,7 +93,7 @@ npm run doctor  # 查看环境自检结果
            failOnStartupError: false
    ```
 
-   不同版本 DSH 的配置格式可能略有差异；改完**完全退出并重启客户端**生效（Windows 下 YAML 路径建议用正斜杠）。`toolCallTimeoutMs` 默认 3600000（1 小时，覆盖首次下载模型 + 抽帧/转写最坏情况）；正常观看一般只需十几秒到一两分钟。
+   不同版本 DSH 的配置格式可能略有差异；改完**完全退出并重启客户端**生效（Windows 下 YAML 路径建议用正斜杠）。`toolCallTimeoutMs` 默认 3600000（1 小时，覆盖首次下载模型 + 抽帧/转写最坏情况）；模型下载总超时默认 2700000（45 分钟），比工具超时短，确保超时提示能传回模型；正常观看一般只需十几秒到一两分钟。
 
 2. 把 `skills/bili-browsing/SKILL.md` 复制到 DSH 的用户技能目录，例如 `~/.dsh/skills/bili-browsing/SKILL.md`（Windows 是 `%USERPROFILE%\.dsh\skills\bili-browsing\SKILL.md`）。
 3. 在对话里说「刷B站：机甲」之类即可触发；技能没触发时把 `prompt.md` 的内容贴给 DSH。
@@ -139,7 +139,7 @@ node cli.js doctor                        # 环境自检（JSON）
 
 `config.json` 不是合法 JSON、字段类型不对或拼错字段名时，不会悄悄忽略：对应的值被丢弃，并在 **stderr** 打印一行 `[bili] ...` 警告（MCP 模式下 stdout 是协议通道，所以只能走 stderr，到客户端日志里看）。
 
-额外环境变量：`BILI_MODEL_MIRROR` 可指定模型下载源（逗号分隔，默认 `https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master,https://hf-mirror.com,https://huggingface.co`）；`BILI_NO_AUTO_DOWNLOAD=1` 可关闭首次自动下载（此时缺模型会直接报 `no-model` 并提示运行 `node cli.js setup`；`setup` 仍可显式下载）。模型下载会自动检测 `HTTPS_PROXY` 等环境变量以及 Windows 系统代理（支持 `NO_PROXY` 绕过；代理探测不可达时才回退直连）；`BILI_DOWNLOAD_TIMEOUT_MS` 可设置下载总超时（毫秒，默认 3600000）。代理异常时可关闭代理或换 `BILI_MODEL_MIRROR`。大文件默认 4 路 Range 并发下载（断点续传），服务器不支持 Range 时自动回退单连接。
+额外环境变量：`BILI_MODEL_MIRROR` 可指定模型下载源（逗号分隔，默认 `https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master,https://hf-mirror.com,https://huggingface.co`）；`BILI_NO_AUTO_DOWNLOAD=1` 可关闭首次自动下载（此时缺模型会直接报 `no-model` 并提示运行 `node cli.js setup`；`setup` 仍可显式下载）。模型下载会自动检测 `HTTPS_PROXY` 等环境变量以及 Windows 系统代理（支持 `NO_PROXY` 绕过；代理探测不可达时才回退直连）；`BILI_DOWNLOAD_TIMEOUT_MS` 可设置下载总超时（毫秒，默认 2700000，即 45 分钟）。代理异常时可关闭代理或换 `BILI_MODEL_MIRROR`。大文件默认 4 路 Range 并发下载（断点续传），服务器不支持 Range 时自动回退单连接。
 
 ## 目录结构
 

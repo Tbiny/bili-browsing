@@ -6,7 +6,6 @@
 //   node cli.js setup            # 首次准备（自动下载模型，检查 ffmpeg）
 //   node cli.js doctor           # 环境自检（JSON）
 //   node cli.js --help
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BiliError } from './lib/errors.js';
@@ -15,7 +14,7 @@ import { cleanupStaleTempFiles, makeSheet, MAX_FRAMES } from './lib/video.js';
 import { transcribeVideo } from './lib/asr.js';
 import { CONFIG_PATH, getConfig } from './lib/config.js';
 import { findFfmpegPath, runFfmpeg } from './lib/ffmpeg.js';
-import { MODEL_FILES, ensureModel, resolveModelDir } from './lib/model.js';
+import { MODEL_FILES, ensureModel, modelFilesPresent, resolveModelDir } from './lib/model.js';
 
 const USAGE = `用法:
   node cli.js search <关键词> [--page N] [--order pubdate|click|stow]
@@ -76,7 +75,7 @@ function fail(e) {
 async function environmentReport(config) {
   const modelDir = resolveModelDir(config);
   const modelFiles = Object.fromEntries(
-    MODEL_FILES.map((f) => [f.name, fs.existsSync(path.join(modelDir, f.name))])
+    MODEL_FILES.map((f) => [f.name, modelFilesPresent(modelDir, [f])])
   );
   const ffmpegPath = findFfmpegPath({ config });
   let ffmpegOk = false;

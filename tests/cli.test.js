@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../cli.js';
 import { BiliError } from '../lib/errors.js';
+import { MODEL_FILES } from '../lib/model.js';
 
 const CLI = fileURLToPath(new URL('../cli.js', import.meta.url));
 
@@ -80,6 +84,26 @@ test('cli: BILI_DEBUG attaches the stack to errors', async () => {
   const out = JSON.parse(r.stdout);
   assert.equal(out.code, 'bad-bvid');
   assert.match(out.stack, /BiliError/);
+});
+
+test('cli doctor: a wrong-size model file makes the model not ready', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bili-doctor-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'model.int8.onnx'), Buffer.alloc(9));
+    const tokens = MODEL_FILES.find((f) => f.name === 'tokens.txt');
+    fs.writeFileSync(path.join(dir, 'tokens.txt'), Buffer.alloc(tokens.size));
+    const r = await run(['doctor'], {
+      env: { ...process.env, BILI_MODEL_DIR: dir, BILI_CONFIG_PATH: path.join(dir, 'no-config.json') },
+    });
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.modelOk, false);
+    assert.equal(out.modelFiles['model.int8.onnx'], false);
+    assert.equal(out.modelFiles['tokens.txt'], true);
+    assert.equal(out.ok, false);
+    assert.equal(r.status, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('cli.js can be imported without running main', () => {

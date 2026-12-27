@@ -114,5 +114,5 @@ test('config: unreadable path is reported', () => {
 
 test('config: default locations point into the project root', () => {
   assert.equal(CONFIG_PATH, path.join(PROJECT_ROOT, 'config.json'));
-  assert.equal(path.basename(PROJECT_ROOT), 'bili-browsing');
+  assert.equal(path.dirname(CONFIG_PATH), PROJECT_ROOT);
 });

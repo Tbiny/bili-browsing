@@ -12,6 +12,7 @@ import {
   MCP_ENTRY,
   SKILLS_DIR,
 } from '../lib/plugin-config.js';
+import { DEFAULT_DOWNLOAD_TIMEOUT_MS } from '../lib/model.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -123,6 +124,11 @@ test('plugin: buildMcpConfig accepts overrides and ignores invalid values', () =
   assert.equal(forwarded.env.BILI_NO_AUTO_DOWNLOAD, '1');
   assert.equal(forwarded.env.BILI_MODEL_MIRROR, 'https://mirror.test');
   assert.equal(forwarded.env.BILI_DOWNLOAD_TIMEOUT_MS, '12345');
+});
+
+test('plugin: default model download timeout leaves room before the tool-call timeout', () => {
+  assert.ok(DEFAULT_DOWNLOAD_TIMEOUT_MS < DEFAULT_TOOL_CALL_TIMEOUT_MS);
+  assert.equal(DEFAULT_DOWNLOAD_TIMEOUT_MS, 2_700_000);
 });
 
 test('plugin: buildSkillsConfig points at the bundled bili-browsing skill', () => {
