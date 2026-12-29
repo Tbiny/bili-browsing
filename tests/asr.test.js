@@ -110,6 +110,13 @@ test('transcribeSamples: empty audio produces empty text without decoding', () =
   assert.equal(rec.calls.length, 0);
 });
 
+test('transcribeSamples: invalid sample rates fail before decoding a zero-length chunk', () => {
+  const rec = { createStream: () => assert.fail('invalid audio must not reach the recognizer') };
+  for (const rate of [0, -1, NaN]) {
+    assert.throws(() => transcribeSamples(rec, new Float32Array(1), rate), (e) => e.code === 'bad-wav');
+  }
+});
+
 test('modelDirPath: explicit overrides, project model dir, and user-dir fallback', () => {
   const projectRoot = path.resolve('/proj/bili');
   const userDir = path.resolve('/home/u/.dsh/bili-browsing/models/sensevoice');

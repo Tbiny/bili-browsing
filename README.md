@@ -4,6 +4,8 @@
 
 按关键词搜索 → 抽 9 帧拼成 3×3 总览图 + 转写前段音频 → 代理读图、读文本后写小结并自己决定下一个视频。
 
+[下载最新发布包](https://github.com/Tbiny/bili-browsing/releases/latest) · [更新记录](CHANGELOG.md) · [安装](#安装)
+
 ## 效果预览
 
 真实输出：`bili_watch` 抽 9 帧拼成总览图（示例：[BV1kb4y1B7ui](https://www.bilibili.com/video/BV1kb4y1B7ui)，8KRAW《二十四节气》）：
@@ -50,13 +52,26 @@
 
 ## 安装
 
+**只用命令行**：安装 Node.js 22.19 或更新版本，从 [GitHub Releases](https://github.com/Tbiny/bili-browsing/releases/latest) 下载附件 `dsh-bili-0.2.4.tgz`，无需解压。在下载目录执行：
+
+```sh
+npm install -g ./dsh-bili-0.2.4.tgz
+dsh-bili --help
+dsh-bili setup
+dsh-bili doctor
+```
+
+只搜索或用 `watch --no-asr` 看图时可以跳过 `setup`。首次下载前 `doctor` 会因模型缺失返回退出码 1，看 `modelOk` 和 `ffmpegOk` 可区分原因。全局安装建议用 `BILI_CONFIG_PATH` 指向包外配置文件的绝对路径，升级时可继续使用。不要把 Cookie、配置文件或完整日志发到公开 issue。
+
+**从源码运行**：
+
 ```sh
 git clone https://github.com/Tbiny/bili-browsing.git bili-browsing
 cd bili-browsing
-npm install
+npm ci
 ```
 
-`npm install` 会装 `@modelcontextprotocol/sdk`、`zod`、`sherpa-onnx-node`（按平台自动选二进制可选依赖：win/linux/darwin 的 x64/arm64）、`@ffmpeg-installer/ffmpeg`（自动带 ffmpeg 二进制）和 `undici`（模型下载走系统代理时使用）。无需手动准备 ffmpeg 和模型：首次 `watch` 自动下载模型，或先跑：
+`npm ci` 按锁文件安装 `@modelcontextprotocol/sdk`、`zod`、`sherpa-onnx-node`（原生二进制依赖随平台而定）、`@ffmpeg-installer/ffmpeg` 和 `undici`（模型下载走系统代理时使用）。请保留可选依赖。首次 `watch` 自动下载模型，或先跑：
 
 ```sh
 npm run setup   # 提前下载模型并检查 ffmpeg
@@ -72,7 +87,7 @@ npm run doctor  # 查看环境自检结果
 1. 在 DSH 的插件管理页添加本仓库（或本地克隆目录），或使用命令行：
 
    ```sh
-   dsh plugin --profile desktop add <本仓库地址>
+   dsh plugin --profile desktop add https://github.com/Tbiny/bili-browsing.git
    ```
 
 2. 装好后**完全退出并重启 DSH**。如果之前手动配过 `mcp-bili` 或把 `bili-browsing` 复制到了 `~/.dsh/skills/`，先删掉旧配置/旧技能，避免工具名或技能重名。
@@ -140,7 +155,7 @@ node cli.js doctor                        # 环境自检（JSON）
 
 ## 配置（全部可选）
 
-`config.json` 放在项目根目录（可从 `config.example.json` 复制）。环境变量优先于 `config.json`。
+`config.json` 放在项目根目录（可从 `config.example.json` 复制）。环境变量优先于 `config.json`。可设置 `BILI_CONFIG_PATH` 指定外部文件，插件模式的相对路径从插件包根目录解析，独立 CLI / MCP 从启动目录解析。默认文件可省略，显式指定的文件缺失时会在 stderr 提示。
 
 | 字段 | 环境变量 | 说明 |
 |---|---|---|
@@ -162,7 +177,7 @@ bili-browsing/
 ├─ index.js                    # DSH Host 插件入口：挂载 MCP server + 技能
 ├─ cordis.patch.yml            # DSH bundle patch
 ├─ icon.svg / locale/          # 插件市场展示
-├─ lib/{http,bili,video,asr,model,config,ffmpeg,errors,plugin-config}.js
+├─ lib/{http,bili,video,asr,model,config,ffmpeg,errors,entry,plugin-config}.js
 ├─ skills/bili-browsing/SKILL.md
 ├─ tests/                      # node --test
 ├─ cli.js
@@ -171,6 +186,7 @@ bili-browsing/
 ├─ config.example.json
 ├─ package.json / package-lock.json
 ├─ README.md
+├─ CHANGELOG.md
 └─ LICENSE
 ```
 

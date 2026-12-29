@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "license": "MIT",
   "author": "Tbiny",
   "icon": "./icon.svg",
@@ -38,6 +38,7 @@
     "config.example.json",
     "prompt.md",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "dsh": {

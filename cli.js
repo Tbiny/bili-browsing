@@ -6,8 +6,7 @@
 //   node cli.js setup            # 首次准备（自动下载模型，检查 ffmpeg）
 //   node cli.js doctor           # 环境自检（JSON）
 //   node cli.js --help
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/entry.js';
 import { BiliError } from './lib/errors.js';
 import { getPlayUrls, getVideoInfo, searchVideos } from './lib/bili.js';
 import { cleanupStaleTempFiles, makeSheet, MAX_FRAMES } from './lib/video.js';
@@ -119,12 +118,14 @@ async function setup() {
 async function doctor() {
   const config = getConfig();
   const report = await environmentReport(config);
-  out({
-    ...report,
-    hint: report.ok
-      ? '环境就绪'
-      : '首次 bili_watch 会自动下载模型；也可运行 `node cli.js setup` 提前下载。ffmpeg 不可用时请重装本包或配置 ffmpegPath',
-  });
+  const hints = [];
+  if (!report.modelOk) {
+    hints.push(process.env.BILI_NO_AUTO_DOWNLOAD === '1'
+      ? '已禁用自动下载（BILI_NO_AUTO_DOWNLOAD=1）。请运行 dsh-bili setup（源码用 node cli.js setup），或设置 BILI_MODEL_DIR。'
+      : '首次 bili_watch 会自动下载模型，也可运行 dsh-bili setup（源码用 node cli.js setup）提前下载。');
+  }
+  if (!report.ffmpegOk) hints.push('ffmpeg 不可用，请重装本包或配置 ffmpegPath。');
+  out({ ...report, hint: hints.join(' ') || '环境就绪' });
   if (!report.ok) process.exitCode = 1;
 }
 
@@ -208,5 +209,4 @@ async function main() {
 }
 
 // 作为脚本直接运行时才执行；被 import（如测试）时不产生副作用
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) main().catch(fail);
+if (isMain(import.meta)) main().catch(fail);

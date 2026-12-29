@@ -60,6 +60,18 @@ test('config: broken JSON is reported instead of silently ignored', () => {
   assert.match(warns[0], /不是合法 JSON/);
 });
 
+test('config: diagnostics never echo malformed cookie or thread values', () => {
+  const malformed = load('{"sessdata": DEMO_SECRET}');
+  assert.match(malformed.warns.join(' '), /不是合法 JSON/);
+  assert.doesNotMatch(malformed.warns.join(' '), /DEMO/);
+  for (const raw of ['DEMO_SECRET', true, [4], { toString: null }]) {
+    const { cfg, warns } = load(JSON.stringify({ asrThreads: raw }));
+    assert.equal(cfg.asrThreads, 2);
+    assert.match(warns.join(' '), /asrThreads/);
+    assert.doesNotMatch(warns.join(' '), /DEMO/);
+  }
+});
+
 test('config: non-object top level, unknown keys and wrong types produce warnings', () => {
   assert.match(load('[1,2]').warns.join('\n'), /顶层必须是 JSON 对象/);
   assert.match(load('null').warns.join('\n'), /顶层必须是 JSON 对象/);

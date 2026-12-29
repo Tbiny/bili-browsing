@@ -4,8 +4,7 @@
 //   bili_watch(bvid)                     → 3x3 总览图 + ASR 文本（一次调用=看完）
 //   bili_finish(summary)                 → 收尾标记
 // 注意：stdio MCP 严禁向 stdout 打印非协议内容，日志一律走 stderr。
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/entry.js';
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -181,8 +180,7 @@ export function createServer({ deps = {}, session = createSession() } = {}) {
 }
 
 // 作为脚本直接运行时才启动 stdio 传输；被 import（如测试）时不产生副作用
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
+if (isMain(import.meta)) {
   cleanupStaleTempFiles(); // 顺手清掉之前运行遗留的过期总览图
   await createServer().connect(new StdioServerTransport());
 }

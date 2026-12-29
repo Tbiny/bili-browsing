@@ -6,15 +6,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../cli.js';
+import { isMain } from '../lib/entry.js';
 import { BiliError } from '../lib/errors.js';
 import { MODEL_FILES } from '../lib/model.js';
 
 const CLI = fileURLToPath(new URL('../cli.js', import.meta.url));
 
 // 用当前 node 运行 cli.js（参数数组，不经过 shell），收集 stdout/stderr 和退出码
-function run(args, { env = process.env } = {}) {
+function run(args, { env = process.env, entry = CLI } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [CLI, ...args], { windowsHide: true, env });
+    const child = spawn(process.execPath, [entry, ...args], { windowsHide: true, env });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (c) => { stdout += c; });
@@ -54,6 +55,36 @@ test('cli: --help / -h print usage and exit 0', async () => {
     assert.match(r.stdout, /--frames 1-25/);
     assert.match(r.stdout, /--order pubdate\|click\|stow/);
   }
+});
+
+test('cli: npm bin symlinks run the entry point', { skip: process.platform === 'win32' }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bili bin-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const entry = path.join(dir, 'dsh-bili');
+  fs.symlinkSync(CLI, entry);
+  assert.equal(isMain({ filename: CLI }, entry), true); // Node 24.0 / 24.1
+  assert.equal(isMain({ filename: CLI }, import.meta.filename), false);
+  assert.equal(isMain({ filename: CLI }, path.join(dir, 'missing')), false);
+  const help = await run(['--help'], { entry });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /用法:/);
+  const bad = await run(['info', 'invalid'], { entry });
+  assert.equal(bad.status, 1);
+  assert.equal(JSON.parse(bad.stdout).code, 'bad-bvid');
+});
+
+test('doctor: missing explicit config and disabled downloads give actionable warnings', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bili doctor-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const r = await run(['doctor'], {
+    env: { ...process.env, BILI_CONFIG_PATH: path.join(dir, 'missing.json'),
+      BILI_MODEL_DIR: dir, BILI_NO_AUTO_DOWNLOAD: '1' },
+  });
+  assert.equal(r.status, 1);
+  const out = JSON.parse(r.stdout);
+  assert.match(out.hint, /BILI_NO_AUTO_DOWNLOAD=1/);
+  assert.match(out.hint, /setup/);
+  assert.match(r.stderr, /BILI_CONFIG_PATH/);
 });
 
 test('cli: no command, unknown command and unknown option exit 1 with JSON errors', async () => {

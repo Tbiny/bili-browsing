@@ -31,6 +31,7 @@ test('plugin: package.json is a DSH bundle and ships its runtime files', () => {
     'locale/en.json',
     'locale/zh.json',
     'lib/plugin-config.js',
+    'lib/entry.js',
     'lib/model.js',
     'mcp.js',
     'cli.js',
@@ -103,6 +104,8 @@ test('plugin: buildMcpConfig accepts overrides and ignores invalid values', () =
   assert.equal(custom.toolCallTimeoutMs, 5000);
   assert.equal(custom.env.BILI_CONFIG_PATH, configPath);
   assert.equal(custom.env.BILI_SESSDATA, undefined);
+  const relative = buildMcpConfig({}, { BILI_CONFIG_PATH: ' my-config.json ' });
+  assert.equal(relative.env.BILI_CONFIG_PATH, configPath);
 
   const fallback = buildMcpConfig({ serverName: ' ', toolCallTimeoutMs: 0 }, {});
   assert.equal(fallback.serverName, DEFAULT_SERVER_NAME);

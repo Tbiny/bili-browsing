@@ -236,6 +236,81 @@ test('ensureModel: resumes partial parallel chunk files', async (t) => {
   assert.deepEqual(fs.readdirSync(dir), ['model.bin']);
 });
 
+test('ensureModel: a mirror rejecting resume with 416 can serve a full file', async (t) => {
+  const dir = tempDir(t);
+  const data = Buffer.from('complete model');
+  const file = path.join(dir, 'model.bin');
+  fs.writeFileSync(file + '.part', 'old');
+  const ranges = [];
+  await ensureModel({
+    config: { modelDir: dir },
+    files: [{ name: 'model.bin', size: data.length, sha256: sha256(data) }],
+    mirrors: ['https://mirror.test'],
+    fetchImpl: async (_, { headers }) => {
+      ranges.push(headers.Range);
+      return headers.Range ? new Response(null, { status: 416 }) : new Response(data);
+    },
+    log: () => {},
+  });
+  assert.deepEqual(ranges, ['bytes=3-', undefined]);
+  assert.deepEqual(fs.readFileSync(file), data);
+});
+
+test('ensureModel: oversized response stops before writing excess bytes, existing file stays intact', async (t) => {
+  const dir = tempDir(t);
+  const file = path.join(dir, 'model.bin');
+  fs.writeFileSync(file, 'old');
+  await assert.rejects(ensureModel({
+    config: { modelDir: dir }, files: [{ name: 'model.bin', size: 4 }],
+    mirrors: ['https://mirror.test'],
+    fetchImpl: async () => new Response(Buffer.alloc(64 * 1024)),
+    log: () => {},
+  }), (e) => e.code === 'model-download-failed' && /超过模型文件预期大小/.test(e.message));
+  assert.equal(fs.readFileSync(file, 'utf8'), 'old');
+  assert.ok(!fs.existsSync(file + '.part') || fs.statSync(file + '.part').size <= 4);
+});
+
+test('ensureModel: a single-stream write failure returns a download error', async (t) => {
+  const dir = tempDir(t);
+  fs.mkdirSync(path.join(dir, 'model.bin.part'));
+  await assert.rejects(ensureModel({
+    config: { modelDir: dir }, files: [{ name: 'model.bin', size: 4 }],
+    mirrors: ['https://mirror.test'],
+    fetchImpl: async () => new Response('data'),
+    log: () => {},
+  }), (e) => e.code === 'model-download-failed' && /EISDIR|EPERM|EACCES/.test(e.message));
+});
+
+test('ensureModel: cleanup removes numbered chunks only', async (t) => {
+  const dir = tempDir(t);
+  const notes = path.join(dir, 'model.bin.part.chunk-notes');
+  fs.writeFileSync(notes, 'keep');
+  fs.writeFileSync(path.join(dir, 'model.bin.part.chunk0'), 'stale');
+  await ensureModel({
+    config: { modelDir: dir }, files: [{ name: 'model.bin', size: 4 }],
+    mirrors: ['https://mirror.test'], fetchImpl: async () => new Response('data'), log: () => {},
+  });
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['model.bin', path.basename(notes)]);
+  assert.equal(fs.readFileSync(notes, 'utf8'), 'keep');
+});
+
+test('ensureModel: mirror credentials, private paths and query strings stay out of diagnostics', async (t) => {
+  const dir = tempDir(t);
+  const logs = [];
+  const mirrors = ['https://demo:DEMO_PASSWORD@mirror.test/DEMO_PATH?key=DEMO_QUERY'];
+  await assert.rejects(ensureModel({
+    config: { modelDir: dir }, files: [{ name: 'model.bin', size: 4 }], mirrors,
+    fetchImpl: async (url) => { throw new Error('Failed to fetch ' + url); },
+    log: (message) => logs.push(message),
+  }), (e) => {
+    assert.equal(e.code, 'model-download-failed');
+    assert.match(e.message, /mirror\.test/);
+    assert.doesNotMatch(e.message, /DEMO/);
+    return true;
+  });
+  assert.doesNotMatch(logs.join(' '), /DEMO/);
+});
+
 test('modelFilesPresent: verifies file sizes when metadata provides one', (t) => {
   const dir = tempDir(t);
   fs.writeFileSync(path.join(dir, 'a.bin'), '12345');

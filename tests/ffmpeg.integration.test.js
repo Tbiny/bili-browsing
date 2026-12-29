@@ -68,6 +68,17 @@ test('real ffmpeg: 9 frames tile into a 3x3 sheet; vertical videos keep their as
   assert.deepEqual(pngSize(fs.readFileSync(out)), { width: 1080, height: 1920 });
 });
 
+test('real ffmpeg: a valid single black frame can compress below 2 KB', { skip }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bili-it-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { stdout } = await runFfmpeg([
+    '-f', 'lavfi', '-i', 'color=c=black:s=360x202', '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', 'pipe:1',
+  ]);
+  const out = path.join(dir, 'single.png');
+  await tilePngs([stdout], gridFor(1), out);
+  assert.deepEqual(pngSize(fs.readFileSync(out)), { width: 360, height: 202 });
+});
+
 test('real ffmpeg: errors carry the exit code and stderr tail', { skip }, async () => {
   await assert.rejects(
     runFfmpeg(['-hide_banner', '-loglevel', 'error', '-i', 'no-such-file.mp4', '-frames:v', '1', '-f', 'null', '-'], { label: '读不存在的文件' }),
